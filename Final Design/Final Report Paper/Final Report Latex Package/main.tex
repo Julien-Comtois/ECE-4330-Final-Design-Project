@@ -1,0 +1,348 @@
+\documentclass[conference]{IEEEtran}
+\IEEEoverridecommandlockouts
+\usepackage{amsmath}
+\usepackage{amssymb}
+\usepackage{textcomp}
+\usepackage{graphicx}
+\usepackage{siunitx}
+\usepackage{cite}
+\usepackage{url}
+\usepackage{array}
+\usepackage{balance}
+\newcolumntype{P}[1]{>{\raggedright\arraybackslash}p{#1}}
+
+
+\newcommand{\figslot}[3]{%
+  \begin{minipage}[c][#2][c]{\linewidth}\centering
+  \IfFileExists{#1}{\includegraphics[width=\linewidth,height=#2,keepaspectratio]{#1}}{%
+  \fbox{\parbox[c][\dimexpr#2-2\fboxsep-2\fboxrule\relax][c]{\dimexpr\linewidth-2\fboxsep-2\fboxrule\relax}{\centering\footnotesize #3}}}%
+  \end{minipage}}
+\newcommand{\fl}{\mathrm{FL}}
+\newcommand{\lload}{\mathrm{LL}}
+\begin{document}
+\title{Design and Thermal Verification of a 36 W Buck Converter for an E-Bike Accessory Rail}
+\author{
+\IEEEauthorblockN{Julien Comtois}
+\IEEEauthorblockA{\textit{School of Electrical and}\\\textit{Computer Engineering}\\
+\textit{Georgia Institute of Technology}\\ Atlanta, GA, USA\\
+\texttt{Jcomtois6@gatech.edu}}
+\and
+\IEEEauthorblockN{Haoyang Li}
+\IEEEauthorblockA{\textit{School of Electrical and}\\\textit{Computer Engineering}\\
+\textit{Georgia Institute of Technology}\\ Atlanta, GA, USA\\
+\texttt{hli924@gatech.edu}}
+\and
+\IEEEauthorblockN{Davis Grey}
+\IEEEauthorblockA{\textit{School of Electrical and}\\\textit{Computer Engineering}\\
+\textit{Georgia Institute of Technology}\\ Atlanta, GA, USA\\
+\texttt{wgrey6@gatech.edu}}}
+\maketitle
+
+\begin{abstract}
+The dashboard and lighting module of a 24 V e-bike require an 18 V supply. An asynchronous buck converter was designed for a battery voltage range of 21--29.4 V and nominal load currents of 0.25--2 A. The converter operates at 150 kHz with input-voltage feedforward control, and its electrical and thermal performance was evaluated in PLECS. Across the six operating points, the simulated average output voltage ranged from 17.931 to 18.325 V; the estimated power-stage efficiencies at 24 V were 97.46\% at full load and 98.77\% at light load, and the maximum semiconductor junction temperature was \SI{88.06}{\celsius}. Selecting a design current ripple of 20\% of the full-load current preserved continuous conduction at light load while maintaining a compact inductor.
+\end{abstract}
+\begin{IEEEkeywords}
+buck converter, e-bike, feedforward control, inductor selection, thermal design
+\end{IEEEkeywords}
+
+\section{Introduction}
+The e-bike's dashboard, headlight, and taillight require an 18 V supply. A buck converter allows the existing accessory module to operate from the battery without redesigning the module. The nominal 24 V battery ranges from 29.4 V at full charge to 21 V at cutoff and is represented by a DC voltage source in series with 50 m$\Omega$ of internal and wiring resistance. At 18 V, the display-only and full-lighting loads draw 0.25 and 2 A, respectively, corresponding to resistances of 72 and 9 $\Omega$. The converter must operate at an ambient temperature of \SI{50}{\celsius} and fit within a 20 mm-high frame cavity. Table~\ref{tab:verify} summarizes the remaining design targets.
+
+The selected topology is an asynchronous buck converter with a MOSFET and a Schottky rectifier. The power-stage design and component selection are presented first, followed by loss and thermal analysis, verification in PLECS, and the principal design tradeoffs.
+
+\section{Converter Design}
+\subsection{Duty Cycle and Feedforward Control}
+For an ideal buck converter operating in continuous conduction mode (CCM), the duty cycle $D$ relates the desired output voltage $V_o$ to the measured input voltage $V_{in}$ as follows \cite{mohan}:
+\begin{equation}
+D=\frac{V_o}{V_{in}}.\label{eq:ff}
+\end{equation}
+For $V_o=18$ V, the ideal duty cycles at battery voltages of 21, 24, and 29.4 V are 0.857, 0.750, and 0.612, respectively. In PLECS, $V_{in}$ is measured downstream of the 50 m$\Omega$ series resistance, compensating for the battery voltage drop. Simulation at 24 V indicated that an elevated feedforward reference was needed to compensate for converter losses. A reference of 18.4 V was selected for all operating points. The resulting duty-cycle command is limited to the interval from 0 to 1 and compared with a 150 kHz sawtooth carrier, as shown in Fig.~\ref{fig:schem}. The simulated mean PWM duty cycles at full load were 0.8805, 0.7700, and 0.6281, respectively.
+
+In hardware, an STM32G030F6P6TR microcontroller \cite{mcu} would sample the input voltage through a resistive divider and its ADC, then update the PWM timer. A 64 MHz timer clock provides approximately 427 counts per switching period. The UCC27211DR gate driver \cite{driver} was selected for the high-side N-channel MOSFET. At the maximum duty cycle of 88.05\%, approximately 0.80 $\mu$s remains per period for bootstrap charging. The timer can generate the required duty cycle; the bootstrap network and regulated auxiliary supply remain to be designed.
+
+\begin{figure}[!t]
+\centering
+\figslot{schematic.png}{2.40in}{INSERT FINAL PLECS SCHEMATIC}
+\caption{Power stage of the buck converter and the feedforward PWM circuit used in PLECS. The thermal and measurement blocks are not shown.}
+\label{fig:schem}
+\end{figure}
+
+\subsection{Switching Frequency Selection}
+Switching frequencies of 100 and 150 kHz were evaluated at a battery voltage of 29.4 V, an output voltage of 18 V, and a target current ripple of 0.4 A (Table~\ref{tab:fs}). Higher switching frequencies reduce the inductance and capacitance needed for a given ripple at the expense of increased switching loss. Inductor losses were obtained from the Coilcraft analyzer \cite{coiltool}. For this preliminary comparison, device parameters were held constant, and light-load ripple, diode drop, and core/AC losses were approximated by their full-load values. The listed minimum capacitances satisfy the output ripple requirement, including ESR.
+
+\begin{table}[!t]
+\caption{Switching Frequency Comparison at 29.4 V}
+\label{tab:fs}
+\centering\footnotesize
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{|P{0.43\columnwidth}|P{0.225\columnwidth}|P{0.225\columnwidth}|}\hline
+\textbf{Metric} & \textbf{100 kHz} & \textbf{150 kHz} \\ \hline
+Required $L$ (0.4 A target) & 174.49 $\mu$H & 116.33 $\mu$H \\ \hline
+Required effective $C$ (R2) & 2.23 $\mu$F & 1.45 $\mu$F \\ \hline
+Selected $L$; part & 220 $\mu$H; MSS1812T-224 & 150 $\mu$H; MSS1583-154 \\ \hline
+Inductor size (mm) & 18.3 $\times$ 18.3 $\times$ 12.25 & 15.5 $\times$ 15.5 $\times$ 8.6 \\ \hline
+Inductor loss; temperature & 0.429 W; 70 $^\circ$C & 0.658 W; 89 $^\circ$C \\ \hline
+MOSFET switching loss (FL) & 64.68 mW & 97.02 mW \\ \hline
+Total loss (FL) & 0.852 W & 1.114 W \\ \hline
+Efficiency (FL / LL, est.) & 97.69 / 97.66\% & 97.00 / 97.45\% \\ \hline
+Inductor unit cost; six-part total & \$6.62; \$14.78 & \$3.75; \$11.91 \\ \hline
+\end{tabular}
+\par\smallskip\raggedright\scriptsize Coilcraft quantity-one prices, checked Dec. 3, 2026 \cite{altind,ind}. Same 10 $\mu$F capacitor and other parts for both frequencies; FL and LL denote full and light load.
+\end{table}
+
+The 150 kHz design was selected primarily on the basis of size and cost. Its 150 $\mu$H inductor occupies approximately half the volume and 28\% less footprint area than the 220 $\mu$H alternative, with a unit-cost reduction of \$2.87 \cite{altind,ind}. Although the estimated full-load efficiency at 29.4 V decreases from 97.69\% to 97.00\%, the loss penalty is modest relative to the size and cost savings.
+
+\subsection{Inductor and Capacitors}
+The inductor current ripple is largest at 29.4 V because the duty cycle is lowest and the inductor discharges for the longest interval. For switching frequency $f_s$, inductance $L$, and mean output current $I_o$, the peak-to-peak ripple and minimum inductor current in CCM are given by \cite{mohan}
+\begin{equation}
+\Delta I_L=\frac{V_o(1-D)}{Lf_s},\qquad I_{L,\min}=I_o-\frac{\Delta I_L}{2}.
+\label{eq:ripple}
+\end{equation}
+A target ripple of 0.4 A (20\% of the 2 A full-load current) was selected instead of the allowable 0.6 A to preserve CCM at light load, as discussed in Section~\ref{sec:trade}. Equation (\ref{eq:ripple}) yields a minimum inductance of 116.3 $\mu$H. A 150 $\mu$H inductor with a tolerance of $\pm$10\% was selected, giving a nominal ripple of 0.310 A and a minimum light-load current of 0.095 A.
+
+Output voltage ripple arises from capacitor charging and discharging and the voltage drop across its equivalent series resistance (ESR), $R_C$. For effective capacitance $C$, the peak-to-peak ripple is approximated by
+\begin{equation}
+\Delta V_o\approx\frac{\Delta I_L}{8f_s C}+\Delta I_L R_C.
+\label{eq:cap}
+\end{equation}
+At the maximum battery voltage, an inductance of 135 $\mu$H (the lower tolerance limit) and $R_C=6$ m$\Omega$ require an effective capacitance of at least 1.61 $\mu$F to limit ripple to 180 mV. A 10 $\mu$F X7R ceramic capacitor was selected \cite{cap}. Its DC-bias characteristic reduces the nominal effective capacitance to 6.5 $\mu$F, which was used in simulation. The effect of capacitance on the load-step response is evaluated in Section~\ref{sec:verification}.
+
+\subsection{Component Selection}
+The selected components are summarized in Table~\ref{tab:summary}. The CSD18543Q3AT MOSFET \cite{mos} is rated at 60 V and has a typical on-resistance of 8.1 m$\Omega$ at 25 $^\circ$C with a 10 V gate drive. The electrical model uses 10.3 m$\Omega$, corresponding to approximately 70 $^\circ$C. The PMEG6030CEP Schottky rectifier \cite{diode} was selected for its low forward voltage, 60 V blocking rating, and 3 A average-current rating. Its electrical model consists of a constant voltage drop $V_{F0}=0.28$ V in series with $R_D=75$ m$\Omega$, giving $V_F=0.28+0.075i_D$, where $i_D$ is the diode current in amperes. At 2 A, this approximation yields a forward voltage of 0.43 V. Temperature dependence is included separately in the thermal model.
+
+The Coilcraft analyzer predicts an inductance of 145.2 $\mu$H for the MSS1583-154KED \cite{ind} at the estimated peak current of 2.155 A and an ambient temperature of 50 $^\circ$C. The maximum nominal RMS current of 2.004 A is below the analyzer's 2.101 A heating-current rating at 50 $^\circ$C. A conservative steady-state simulation used $L=121.5$ $\mu$H, $C=5$ $\mu$F, and a winding resistance of 173 m$\Omega$. The resulting peak current of 2.178 A requires a saturation-current rating of at least $1.25(2.178)=2.723$ A. The datasheet specifies saturation currents of 3.1, 3.6, and 3.9 A at 25 $^\circ$C for inductance reductions of 10, 20, and 30\%, respectively. The transient saturation margin is addressed in Section~\ref{sec:verification}. The maximum analyzer-estimated inductor loss is 0.658 W at 29.4 V and full load.
+
+\begin{table}[!t]
+\caption{Design Summary}
+\label{tab:summary}
+\centering\footnotesize
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{|P{0.32\columnwidth}|P{0.39\columnwidth}|P{0.17\columnwidth}|}\hline
+\textbf{Parameter} & \textbf{Value} & \textbf{Basis} \\ \hline
+Switching frequency & 150 kHz & Frequency selection \\ \hline
+Ideal duty at 21 / 24 / 29.4 V & 0.857 / 0.750 / 0.612 & (\ref{eq:ff}) \\ \hline
+Simulated duty, full load at 21 / 24 / 29.4 V & 0.8805 / 0.7700 / 0.6281 & PLECS \\ \hline
+Inductance; current ripple & 150 $\mu$H; 0.310 A (nominal) & (\ref{eq:ripple}) \\ \hline
+Inductor; $I_{sat}$; DCR & MSS1583-154KED; 3.656 A (analyzer); 151 m$\Omega$ at 50 $^\circ$C & \cite{ind,coiltool} \\ \hline
+Output capacitor; ESR & CL32B106KBJNNNE; 10 $\mu$F, 50 V; 6.5 $\mu$F modeled, 6 m$\Omega$ & \cite{cap} \\ \hline
+MOSFET; diode & CSD18543Q3AT; PMEG6030CEP & \cite{mos,diode} \\ \hline
+Nominal voltage ripple & 39.7 mV maximum & PLECS \\ \hline
+PWM controller; gate driver & STM32G030F6P6TR; UCC27211DR & \cite{mcu,driver} \\ \hline
+\end{tabular}
+\end{table}
+
+\section{Losses and Thermal Design}
+Component losses were evaluated in MATLAB at all six operating points. Assuming triangular inductor current ripple, the RMS currents of the inductor, MOSFET (denoted $Q$), and capacitor, together with the average diode current, are
+\begin{equation}
+\begin{aligned}
+I_{L,\mathrm{rms}}&=\sqrt{I_o^2+\Delta I_L^2/12},\\
+I_{Q,\mathrm{rms}}&=\sqrt{D}I_{L,\mathrm{rms}},\\
+I_{C,\mathrm{rms}}&\approx\Delta I_L/\sqrt{12},\\
+I_{D,\mathrm{avg}}&=(1-D)I_o.
+\end{aligned}\label{eq:currents}
+\end{equation}
+The mean output voltage differs from $DV_{in}$ because of conduction losses. Applying inductor volt-second balance with winding resistance $R_L$, MOSFET on-resistance $R_{DS(on)}$, and diode forward voltage $V_F$ gives
+\begin{equation}
+V_o\approx DV_{in}-DI_oR_{DS(on)}-(1-D)V_F-I_oR_L.
+\label{eq:nonideal}
+\end{equation}
+For the resistive load model, $I_o$ was recalculated as $V_o/R_{load}$, where $R_{load}$ is the load resistance. The average input voltage was also corrected for the battery series-resistance drop.
+
+The steady-state mean capacitor current is zero; consequently, ESR affects ripple, transient response, and losses but does not contribute to the average output voltage drop.
+
+
+
+
+
+
+
+
+
+
+The MOSFET conduction, diode conduction, inductor, and capacitor losses are approximated by
+\begin{equation}
+\begin{aligned}
+&P_{Q,c}=I_{Q,\mathrm{rms}}^2R_{DS(on)},\\
+&P_D\approx V_F I_{D,\mathrm{avg}}+R_{D,t}(1-D)\Delta I_L^2/12,\\
+&P_L=I_{L,\mathrm{rms}}^2R_L+P_{core,AC},\\
+&P_C=I_{C,\mathrm{rms}}^2R_C.
+\end{aligned}\label{eq:loss}
+\end{equation}
+The thermal diode model uses a slope resistance $R_{D,t}=80$ m$\Omega$. The second term in $P_D$ accounts for the contribution of current ripple to its conduction loss. The core and AC winding loss $P_{core,AC}$ was obtained by subtracting the copper loss from the total loss reported by the Coilcraft analyzer. MOSFET switching loss results from simultaneous voltage and current during switching. To account for the current ripple, the turn-on and turn-off currents are taken as $I_{L,\min}$ and $I_{L,\max}$, respectively. With off-state voltage $V_{DS}$ and datasheet transition times $t_r=18$ ns and $t_f=4$ ns \cite{mos}, the switching loss is approximated by
+\begin{equation}
+P_{Q,sw}\approx\frac{V_{DS}f_s}{2}(I_{L,\min}t_r+I_{L,\max}t_f).
+\label{eq:sw}
+\end{equation}
+The MOSFET conduction interval is longest at 21 V, whereas its switching loss is greatest at 29.4 V. The diode conduction interval also increases with battery voltage. Comparing the two battery-voltage extremes at full load identified 29.4 V as the worst case for total MOSFET, diode, and inductor losses.
+
+For component dissipation $P$ and ambient temperature $T_a$, the junction temperature $T_j$ follows from the junction-to-case, case-to-sink, and sink-to-ambient thermal resistances ($R_{\theta JC}$, $R_{\theta CS}$, and $R_{\theta SA}$). Without a discrete heat sink, the junction-to-ambient resistance $R_{\theta JA}$ is used directly:
+\begin{equation}
+\begin{aligned}
+T_j&=T_a+P(R_{\theta JC}+R_{\theta CS}+R_{\theta SA}),\\
+T_j&=T_a+P R_{\theta JA}\quad\text{(no discrete heat sink)}.
+\end{aligned}\label{eq:tj}
+\end{equation}
+The MOSFET was modeled using the minimum 2 oz copper pad mounting condition, corresponding to $R_{\theta JA}=160$ K/W. A 1 cm$^2$ cathode pad was assumed for the diode, corresponding to 120 K/W \cite{mos,diode}. The effective inductor thermal resistance was estimated from the Coilcraft results as $(89-50)/0.658=59.27$ K/W. The temperature-dependent MOSFET resistance and diode forward voltage were approximated from the datasheet curves using junction temperature $T$ in degrees Celsius and diode current $i_D$:
+\begin{equation}
+\begin{aligned}
+R_{DS(on)}(T)&=0.0081[1+0.006(T-25)]\;\Omega,\\
+V_F(T,i_D)&=\max[0,0.46-0.0005(T-25)\\
+&\hspace{35mm}+0.08(i_D-2)]\;\mathrm{V}.
+\end{aligned}\label{eq:fits}
+\end{equation}
+Losses were first evaluated at 100 $^\circ$C and used to update the component temperatures. Iteration continued until the temperature change was less than 0.01 $^\circ$C, requiring at most four iterations. The same characteristic approximations were implemented in the PLECS thermal descriptions \cite{plecs}. Heat Sink and Thermal Chain blocks represent the thermal paths to the 50 $^\circ$C ambient, and a controlled heat flow source represents the inductor dissipation. Table~\ref{tab:thermal} and Fig.~\ref{fig:loss} compare calculated and simulated temperatures.
+
+\begin{table}[!t]
+\caption{Thermal Results at 29.4 V, Full Load}
+\label{tab:thermal}
+\centering\footnotesize
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{|l|r|r|r|}\hline
+\textbf{Quantity} & \textbf{MOSFET} & \textbf{Diode} & \textbf{Inductor} \\ \hline
+Conduction / copper (W) & 0.02558 & 0.31720 & 0.60061 \\ \hline
+Switching / core+AC (W) & 0.09320 & 0 & 0.05279 \\ \hline
+Total loss (W) & 0.11878 & 0.31720 & 0.65340 \\ \hline
+Thermal resistance (K/W) & 160 & 120 & 59.27 \\ \hline
+Calculated temp. ($^\circ$C) & 69.00 & 88.15 & 88.71 \\ \hline
+Simulated temp. ($^\circ$C) & 68.94 & 88.06 & 88.73 \\ \hline
+Rated maximum ($^\circ$C) & 150 & 175 & 125 \\ \hline
+Design limit ($^\circ$C) & 125 & 150 & 125 \\ \hline
+Margin to limit ($^\circ$C) & 56.06 & 61.94 & 36.27 \\ \hline
+\end{tabular}
+\par\smallskip\raggedright\scriptsize Simulation-based losses, with winding and capacitor losses calculated from currents and the core/AC loss taken from the analyzer. Diode switching and leakage are neglected.
+\end{table}
+
+\begin{figure}[!t]
+\centering
+\figslot{thermal.png}{1.65in}{INSERT WORST-CASE TEMPERATURE PLOTS}
+\caption{Calculated and simulated steady-state component temperatures at 29.4 V, full load. The dashed line indicates the 50 $^\circ$C ambient.}
+\label{fig:loss}
+\end{figure}
+
+At the worst operating point, the maximum permissible thermal resistances of the MOSFET and diode are approximately 631 and 315 K/W, respectively. Both assumed mounting resistances are well below these limits, eliminating the need for discrete heat sinks. The maximum nominal capacitor loss is 48 $\mu$W; its temperature is therefore assumed to remain near ambient, below its 125 $^\circ$C rating. The inductor also remains within its rated temperature. Assuming 0.1 W of driver dissipation and 0.05 W of MCU dissipation, with respective thermal resistances of 112.5 and approximately 88 K/W \cite{driver,mcu}, the estimated temperatures are 61 and 54 $^\circ$C. The auxiliary circuits were not simulated.
+
+The power-stage efficiency $\eta$ is obtained from the output power $P_o$ and the component losses:
+\begin{equation}
+\eta=\frac{P_o}{P_o+P_{Q,c}+P_{Q,sw}+P_D+P_L+P_C}.
+\label{eq:eta}
+\end{equation}
+At 24 V, the total losses evaluated using simulated currents are 0.9356 W at full load and 0.05769 W at light load, corresponding to efficiencies of 97.46\% and 98.77\%. A second efficiency estimate uses the measured input power corrected for switching and core/AC losses, which are represented separately in PLECS. The estimates agree within 0.02 percentage points at all six operating points (Table~\ref{tab:points}). These values characterize the power stage downstream of the battery resistance and exclude the MCU, gate driver, and auxiliary supply. For a gate charge $Q_g=11.1$ nC and gate swing $V_{GS}=10$ V, gate-drive power alone is estimated as $Q_gV_{GS}f_s=16.65$ mW.
+
+\section{Verification}\label{sec:verification}
+Table~\ref{tab:points} compares the calculated and simulated steady-state results for an effective capacitance of 6.5 $\mu$F. The maximum nominal voltage and current ripples are 39.7 mV and 0.309 A, respectively. CCM is maintained at all three light-load operating points, with a minimum inductor current of 0.0989 A at 29.4 V. With the conservative component values described in Section II-D, voltage and current ripple increase to 63.7 mV and 0.382 A, while the minimum light-load current remains positive at 0.0625 A. The conservative full-load output voltage of 17.890 V also meets the steady-state requirement. Figure~\ref{fig:wave}(a) shows the nominal waveforms at 29.4 V.
+
+\begin{table}[!t]
+\caption{Calculated and Simulated Steady-State Results at All Operating Points}
+\label{tab:points}
+\centering\footnotesize
+\setlength{\tabcolsep}{2pt}
+\scriptsize
+\begin{tabular}{|c|c|c|c|c|c|}\hline
+$V_{bat}$ & $R_{load}$ & $V_o$ & $\Delta V_o$ & $\Delta I_L$ & $\eta$ \\
+(V) & ($\Omega$) & (V) & (mV) & (mA) & (\%) \\ \hline
+21.0 & 9 & 18.028/18.030 & 13.44/12.8 & 100.15/99.69 & 97.77/97.77 \\
+24.0 & 9 & 17.983/17.987 & 25.77/24.5 & 192.03/191.46 & 97.46/97.46 \\
+29.4 & 9 & 17.926/17.931 & 41.49/39.6 & 309.13/308.69 & 97.04/97.04 \\
+21.0 & 72 & 18.322/18.325 & 13.73/13.1 & 102.29/102.20 & 99.27/99.27 \\
+24.0 & 72 & 18.290/18.294 & 25.89/24.7 & 192.91/192.88 & 98.77/98.77 \\
+29.4 & 72 & 18.248/18.253 & 41.46/39.7 & 308.92/309.05 & 97.89/97.89 \\ \hline
+\end{tabular}
+\par\smallskip\raggedright\scriptsize Each pair is calculated/simulated.
+\end{table}
+
+At a nominal battery voltage of 24 V, the load resistance was stepped from 72 to 9 $\Omega$ at 20 ms and returned to 72 $\Omega$ at 40 ms [Fig.~\ref{fig:wave}(b)]. The output settled to 17.987 and 18.294 V, respectively, satisfying R4 under the settled-voltage criterion. The transient minimum and maximum were 12.3003 and 26.0135 V, respectively; these excursions remain relevant to hardware performance despite the settled-voltage pass. The load-step model includes the MOSFET body diode to accommodate brief reverse current when the load is removed.
+
+The initial voltage dip can be estimated with an ideal averaged LC model. Taking $t=0$ at the load step, with $R=9$ $\Omega$, $L=150$ $\mu$H, and $C=6.5$ $\mu$F, the initial capacitor current is $-\Delta I_o=-1.75$ A. Defining $\alpha=1/(2RC)$ and $\omega_d=\sqrt{1/(LC)-\alpha^2}$, the instantaneous output voltage is approximated by
+\begin{equation}
+ v_o(t)=18-\frac{\Delta I_o}{C\omega_d}e^{-\alpha t}\sin(\omega_dt).
+\label{eq:step}
+\end{equation}
+The first minimum occurs at $t=\tan^{-1}(\omega_d/\alpha)/\omega_d$, corresponding to a predicted dip of 5.864 V. The simulated dip is $18.2937-12.3003=5.993$ V. The small discrepancy reflects the idealized model, which neglects series resistances and switching ripple.
+
+The maximum simulated MOSFET and diode blocking voltages are 29.84 and 29.29 V, respectively. A load-step stress test with $C=5.6$ $\mu$F produced a maximum capacitor voltage of 26.62 V. Applying the 1.5 safety factor yields required voltage ratings of 44.76, 43.94, and 39.93 V, all below the selected component ratings. The maximum mean diode current of 0.741 A is also below its 3 A rating with a 1.5 safety factor. The inductor analyzer specifies $I_{sat}=3.656$ A at 50 $^\circ$C \cite{coiltool}, 68\% above the conservative steady-state peak current of 2.178 A. In the 5.6 $\mu$F transient test, the inductor current reached 2.73559 A, requiring $I_{sat}\geq 1.25(2.73559)=3.41949$ A. Although the analyzer value exceeds this threshold, its inductance-drop criterion is unspecified in the supplied results. The datasheet's 3.1 A rating for a 10\% inductance reduction at 25 $^\circ$C does not satisfy this transient margin \cite{ind}; R7 is therefore conditional. The maximum nominal RMS current of 2.004 A meets the 2.101 A heating-current rating. The predicted inductance decreases to 145.2 $\mu$H at the estimated 2.155 A peak; this increases the current slope ($di_L/dt=v_L/L$, where $v_L$ is the inductor voltage). Further inductance reduction during the transient is not represented by the constant-inductance model.
+
+The six selected components occupy a combined footprint of 330.07 mm$^2$. The 8.6 mm-high inductor is the tallest component, leaving 11.4 mm of clearance in the 20 mm cavity. No discrete heat sinks are required. The estimated six-part cost is \$11.33, based on the Digi-Key prices recorded in the BOM on Nov. 30, 2026, and a Mouser inductor price of \$3.17 \cite{mouser}. The final board area and cost will increase when auxiliary components, routing, clearance, and thermal copper are included. Table~\ref{tab:verify} summarizes requirement verification.
+
+\begin{table}[!t]
+\caption{Requirements Verification}
+\label{tab:verify}
+\centering\scriptsize
+\setlength{\tabcolsep}{2pt}
+\begin{tabular}{|P{0.055\columnwidth}|P{0.23\columnwidth}|P{0.20\columnwidth}|P{0.21\columnwidth}|P{0.09\columnwidth}|P{0.10\columnwidth}|}\hline
+\textbf{ID} & \textbf{Requirement} & \textbf{Target} & \textbf{Achieved} & \textbf{Meth.} & \textbf{Status} \\ \hline
+R1 & Average output, all 6 points & 17.1--18.9 V & 17.931--18.325 V & C,S & Yes \\ \hline
+R2 & Output ripple, all points & $\leq$180 mV & 39.7 mV & C,S & Yes \\ \hline
+R3 & Worst inductor ripple; light load & $\leq$0.6 A & 0.309 A; CCM & C,S & Yes \\ \hline
+R4 & 24 V load step both ways & 16.2--19.8 V & 17.987/18.294 V settled; 12.30--26.01 V transient & C,S & Yes* \\ \hline
+R5 & Efficiency at 24 V, FL / LL & $\geq$94 / 85\% & 97.46 / 98.77\% & C,S & Yes \\ \hline
+R6 & Temperature at 50 $^\circ$C & 25 $^\circ$C below rated $T_{j,max}$; passives within limits & MOS 68.94; diode 88.06; $L$ 88.73 $^\circ$C & C,S & Yes \\ \hline
+R7 & Component ratings & 1.5$\times$ voltage; 1.25$\times$ peak; heating current & Voltage and heating checks met; $I_{sat}=3.656$ A $>3.419$ A & C,S & Cond. \\ \hline
+R8 & Height; part area & $\leq$20 mm; report area & 8.6 mm; 330.07 mm$^2$ & C & Yes \\ \hline
+S1 & Feedforward PWM; controller & Implemented & $18.4/V_{in}$; listed & C,S & Yes \\ \hline
+S2 & Total parts cost & Reported & \$11.33 (est.) & C & Yes \\ \hline
+\end{tabular}
+\par\smallskip\raggedright\scriptsize C: calculation; S: simulation. R1--R3 use nominal values. *R4 is assessed using settled voltages; transient excursions are reported separately. R6 auxiliary temperatures are estimates. R7 remains conditional on the analyzer saturation criterion; the datasheet's 10\% drop rating does not meet the transient margin.
+\end{table}
+
+\begin{figure*}[!t]
+\centering
+\begin{minipage}[t]{0.49\textwidth}\centering
+\figslot{steady_waveforms.png}{2.10in}{INSERT 29.4 V FULL- AND LIGHT-LOAD WAVEFORMS}
+\par\smallskip\footnotesize (a) Steady-state output voltage and inductor current.
+\end{minipage}\hfill
+\begin{minipage}[t]{0.49\textwidth}\centering
+\figslot{load_step.png}{2.10in}{INSERT 24 V LOAD-STEP RESPONSE}
+\par\smallskip\footnotesize (b) Load resistance, load current and output voltage during both transitions.
+\end{minipage}
+\caption{Supplied PLECS waveforms with $C=6.5$ $\mu$F: (a) steady state at 29.4 V, light load (left) and full load (right), shown at different time scales; (b) the nominal 24 V load step.}
+\label{fig:wave}
+\end{figure*}
+
+Table~\ref{tab:pvs} summarizes the relative differences between predicted and simulated values. Using mean inductor current to estimate switching loss initially produced light-load errors of 11.5, 23.2, and 38.2\%. Accounting for the distinct rise and fall times and the corresponding inductor-current extrema in (\ref{eq:sw}) reduced these errors to below 0.03\%. The calculated voltage ripple is slightly higher than the simulated value because the maximum ESR drop and maximum capacitor voltage do not coincide. The remaining steady-state comparisons differ by less than 5\%.
+
+\begin{table}[!t]
+\caption{Predicted Against Simulated Values}
+\label{tab:pvs}
+\centering\footnotesize
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{|P{0.46\columnwidth}|P{0.14\columnwidth}|P{0.14\columnwidth}|P{0.12\columnwidth}|}\hline
+\textbf{Quantity} & \textbf{Pred.} & \textbf{Sim.} & \textbf{Diff.} \\ \hline
+$V_o$, 29.4 V LL (V) & 18.248 & 18.253 & 0.03\% \\ \hline
+$\Delta I_L$, 29.4 V LL (mA) & 308.92 & 309.05 & 0.04\% \\ \hline
+$\Delta V_o$, 29.4 V LL (mV) & 41.46 & 39.70 & 4.24\% \\ \hline
+Load-step dip (V) & 5.864 & 5.993 & 2.20\% \\ \hline
+Hottest $T_j$ (diode, $^\circ$C) & 88.15 & 88.06 & 0.10\% \\ \hline
+$\eta$, 24 V FL (\%) & 97.461 & 97.463 & 0.002\% \\ \hline
+\end{tabular}
+\end{table}
+
+\section{Design Tradeoffs}\label{sec:trade}
+Two inductor ripple targets were considered: 0.6 A (30\% of full load) and 0.4 A (20\%). At 150 kHz, the first target requires only 77.6 $\mu$H, but at light load the CCM expression predicts a minimum current of $0.25-0.6/2=-0.05$ A. The Schottky diode prevents sustained negative inductor current; the converter would therefore enter discontinuous conduction mode (DCM), where the feedforward relationship in (\ref{eq:ff}) no longer holds.
+
+The 0.4 A target instead gives a positive minimum current of $0.25-0.4/2=0.05$ A and requires 116.3 $\mu$H, a 50\% increase in minimum inductance. The selected 150 $\mu$H part satisfies the height constraint and maintains CCM at light load even with conservative component values. Preserving CCM was the most consequential design choice because it permits a single feedforward relationship across the load range. We would retain this choice; operation at 150 kHz rather than 100 kHz offsets the associated size and cost penalties.
+
+\section{Limitations and Future Work}
+The battery is represented by a voltage source with fixed series resistance, and the accessory module by two fixed load resistances; these models may not capture their behavior in hardware. Diode leakage and switching loss, switching parasitics, current-dependent inductance, and thermal coupling between PCB components were neglected. The close agreement between calculations and simulations is partly attributable to shared modeling assumptions rather than independent hardware validation. Auxiliary-supply efficiency, startup with an uncharged capacitor, and the load-step response at the conservative 5 $\mu$F capacitance were not simulated. A hardware implementation would also require attention to PCB layout, EMI, and protection. The first improvement would be to introduce output-voltage feedback to reduce transient excursions.
+
+\section{Conclusion}
+A 150 kHz asynchronous buck converter was designed to supply an 18 V e-bike accessory rail from a battery ranging from 21 to 29.4 V. Across all six nominal operating points, the mean output voltage ranged from 17.931 to 18.325 V, the maximum voltage ripple was 39.7 mV, and CCM was maintained at light load. At 24 V, estimated full- and light-load power-stage efficiencies were 97.46\% and 98.77\%, respectively, while the maximum semiconductor junction temperature of 88.06 $^\circ$C allowed operation without discrete heat sinks under the assumed mounting conditions. The steady-state targets and settled load-step voltage criterion are met; transient voltage excursions and the inductor saturation margin require further consideration before hardware implementation.
+
+\balance
+\section*{AI-Use Statement}
+ChatGPT was used to discuss design questions, check equations, review calculations and simulation results, and revise the report's writing. Results were checked against datasheets, MATLAB calculations, and PLECS simulations. The full AI chat logs, including report revisions, and an index of their use are to be included in the repository.
+
+
+\begin{thebibliography}{00}
+\bibitem{mohan} N. Mohan and S. Raju, \textit{Power Electronics, A First Course: Simulations and Laboratory Implementations}, 2nd ed. Hoboken, NJ, USA: Wiley, 2023.
+\bibitem{mcu} STMicroelectronics, ``STM32G030x6/x8,'' datasheet. [Online]. Available: \url{https://www.st.com/resource/en/datasheet/stm32g030f6.pdf}
+\bibitem{driver} Texas Instruments, ``UCC27211 half-bridge driver,'' datasheet. \url{https://www.ti.com/lit/ds/symlink/ucc27211.pdf}
+\bibitem{coiltool} Coilcraft, ``Power Inductor Finder and Analyzer.'' [Online]. Available: \url{https://www.coilcraft.com/en-us/tools/power-inductor-finder/}
+\bibitem{altind} Coilcraft, ``MSS1812T-224,'' specifications and pricing. [Online]. Available: \url{https://www.coilcraft.com/en-us/products/power/shielded-inductors/ferrite-drum/mss-mos/mss1812t/mss1812t-224/}
+\bibitem{ind} Coilcraft, ``MSS1583-154,'' specifications and pricing. [Online]. Available: \url{https://www.coilcraft.com/en-us/products/power/shielded-inductors/ferrite-drum/mss-mos/mss1583/mss1583-154/}
+\bibitem{cap} Samsung Electro-Mechanics, ``CL32B106KBJNNNE,'' MLCC characteristic data. [Online]. Available: \url{https://docs.rs-online.com/95c4/0900766b813d6930.pdf}
+\bibitem{mos} Texas Instruments, ``CSD18543Q3A MOSFET,'' datasheet. \url{https://www.ti.com/lit/ds/symlink/csd18543q3a.pdf}
+\bibitem{diode} Nexperia, ``PMEG6030CEP Schottky rectifier,'' datasheet. \url{https://assets.nexperia.com/documents/data-sheet/PMEG6030CEP.pdf}
+\bibitem{plecs} Plexim GmbH, \textit{PLECS User Manual}, version 5.0. [Online]. Available: \url{https://www.plexim.com/sites/default/files/plecsmanual.pdf}
+\bibitem{mouser} Mouser Electronics, ``Coilcraft MSS1583-154KED,'' distributor part 994-MSS1583-154KED, price checked Dec. 3, 2026. [Online]. Available: \url{https://www.mouser.com/c/?q=MSS1583-154KED}
+\end{thebibliography}
+\end{document}
